@@ -1,0 +1,1181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Voice Generator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f3ef;
+        --bg-soft: #eceae3;
+        --card: #ffffff;
+        --ink: #131c2b;
+        --ink-2: #33445c;
+        --muted: #64748e;
+        --line: #e0ded4;
+        --studio: #0c1728;
+        --studio-2: #12233c;
+        --studio-3: #1a3050;
+        --studio-line: #24405f;
+        --studio-text: #eef3fa;
+        --studio-muted: #9db1c9;
+        --accent: #f6b40e;
+        --accent-strong: #eaa400;
+        --accent-ink: #221a02;
+        --ok: #1d9e6c;
+        --err: #d64545;
+        --radius: 18px;
+        --shadow: 0 24px 60px -24px rgba(10, 25, 47, .35);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a111e;
+          --bg-soft: #0e1828;
+          --card: #111d31;
+          --ink: #e9eff8;
+          --ink-2: #c3d2e6;
+          --muted: #8fa3bd;
+          --line: #22334e;
+          --shadow: 0 24px 60px -24px rgba(0, 0, 0, .7);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-size: 16px;
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+      button, select, input, textarea { font: inherit; }
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.75rem; }
+      :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+      .wrap { max-width: 1060px; margin: 0 auto; padding: 0 20px; }
+
+      /* ---------- Hero ---------- */
+      .hero { padding: 44px 0 30px; text-align: center; }
+      .badges { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 22px; }
+      .badge {
+        display: inline-flex; align-items: center; gap: 7px;
+        font-size: 12.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+        padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line);
+        background: var(--card); color: var(--ink-2);
+      }
+      .badge.gold { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .badge svg { width: 14px; height: 14px; flex: none; }
+      .hero h1 {
+        font-family: "Sora", "Manrope", sans-serif;
+        font-size: clamp(34px, 6vw, 54px); line-height: 1.08; letter-spacing: -0.02em;
+        margin: 0 0 14px; font-weight: 800;
+      }
+      .hero h1 .hl { color: var(--accent-strong); }
+      .hero p { max-width: 640px; margin: 0 auto; color: var(--muted); font-size: 17px; font-weight: 500; }
+      .hero-stats { display: flex; flex-wrap: wrap; gap: 8px 28px; justify-content: center; margin-top: 24px; }
+      .hero-stats div { text-align: center; }
+      .hero-stats b { display: block; font-family: "Sora", sans-serif; font-size: 20px; font-weight: 700; }
+      .hero-stats span { font-size: 12.5px; color: var(--muted); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+
+      /* ---------- Studio card ---------- */
+      .studio {
+        background: var(--studio); color: var(--studio-text);
+        border-radius: 26px; box-shadow: var(--shadow);
+        padding: 26px; margin: 10px 0 34px;
+        border: 1px solid var(--studio-line);
+      }
+      .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--studio-2); border: 1px solid var(--studio-line); border-radius: 14px; padding: 6px; margin-bottom: 24px; }
+      .tab {
+        border: 0; border-radius: 10px; cursor: pointer; padding: 10px 12px;
+        background: transparent; color: var(--studio-muted); font-weight: 700; font-size: 15px;
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px;
+      }
+      .tab svg { width: 17px; height: 17px; }
+      .tab[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+      .tab small { display: block; font-weight: 600; font-size: 11.5px; opacity: .75; letter-spacing: .02em; }
+      .tab .tab-text { text-align: left; line-height: 1.25; }
+
+      .field-label { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-weight: 700; font-size: 14.5px; margin: 0 0 9px; color: var(--studio-text); }
+      .field-label .en { color: var(--studio-muted); font-weight: 600; font-size: 12.5px; letter-spacing: .03em; }
+
+      .lang-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+      .lang-btn {
+        border: 1px solid var(--studio-line); background: var(--studio-2); color: var(--studio-muted);
+        border-radius: 12px; padding: 10px 12px; cursor: pointer; font-weight: 700; min-height: 56px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+      }
+      .lang-btn .big { font-size: 16px; color: var(--studio-text); }
+      .lang-btn .small { font-size: 12px; font-weight: 600; }
+      .lang-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--studio-3); }
+      .lang-btn[aria-pressed="true"] .big { color: var(--accent); }
+
+      .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 20px; }
+      select {
+        width: 100%; border-radius: 12px; border: 1px solid var(--studio-line);
+        background: var(--studio-2); color: var(--studio-text); padding: 10px 12px; font-weight: 600;
+      }
+      .speed-wrap { background: var(--studio-2); border: 1px solid var(--studio-line); border-radius: 12px; padding: 10px 14px 8px; }
+      input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 28px; cursor: pointer; }
+      .speed-scale { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--studio-muted); font-weight: 600; padding-bottom: 4px; }
+
+      .script-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+      .chip-btn {
+        border: 1px solid var(--studio-line); background: var(--studio-2); color: var(--studio-text);
+        border-radius: 999px; padding: 6px 14px; cursor: pointer; font-weight: 700; font-size: 13.5px; min-height: 40px;
+        display: inline-flex; align-items: center; gap: 7px;
+      }
+      .chip-btn svg { width: 14px; height: 14px; }
+      .chip-btn:active { transform: translateY(1px); }
+      textarea {
+        width: 100%; min-height: 168px; resize: vertical;
+        border-radius: 14px; border: 1px solid var(--studio-line);
+        background: var(--studio-2); color: var(--studio-text);
+        padding: 16px; font-size: 16.5px; line-height: 1.6;
+      }
+      textarea::placeholder { color: #7186a1; }
+      .counts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 9px; font-size: 13px; color: var(--studio-muted); font-weight: 600; }
+
+      .generate-btn {
+        width: 100%; margin-top: 20px; border: 0; border-radius: 14px; cursor: pointer;
+        background: var(--accent); color: var(--accent-ink);
+        font-family: "Sora", sans-serif; font-weight: 700; font-size: 18px;
+        padding: 16px 20px; min-height: 58px;
+        display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+        box-shadow: 0 12px 30px -10px rgba(246, 180, 14, .55);
+      }
+      .generate-btn svg { width: 20px; height: 20px; }
+      .generate-btn:hover { background: var(--accent-strong); }
+      .generate-btn:disabled { opacity: .55; cursor: wait; box-shadow: none; }
+      .model-note { text-align: center; color: var(--studio-muted); font-size: 13px; margin: 12px 0 0; font-weight: 500; }
+
+      .status { margin-top: 18px; display: none; }
+      .status.show { display: block; }
+      .status-box { background: var(--studio-2); border: 1px solid var(--studio-line); border-radius: 14px; padding: 16px; }
+      .status-line { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+      .spinner { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 3px solid var(--studio-line); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } html { scroll-behavior: auto; } }
+      .progress { height: 9px; border-radius: 99px; background: var(--studio-3); overflow: hidden; margin-top: 12px; }
+      .progress > div { height: 100%; width: 0%; background: var(--accent); border-radius: 99px; transition: width .25s ease; }
+      .status-sub { color: var(--studio-muted); font-size: 13px; margin-top: 8px; font-weight: 500; }
+      .status.error .status-box { border-color: var(--err); }
+      .status.error .status-line { color: #ff9c9c; }
+
+      .result { margin-top: 18px; display: none; }
+      .result.show { display: block; }
+      .result-box { background: var(--studio-2); border: 1px solid var(--accent); border-radius: 14px; padding: 16px; }
+      .result-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+      .result-head b { font-family: "Sora", sans-serif; font-size: 16px; display: inline-flex; gap: 8px; align-items: center; }
+      .result-head b svg { width: 18px; height: 18px; color: var(--accent); }
+      .result-meta { color: var(--studio-muted); font-size: 13px; font-weight: 600; }
+      audio { width: 100%; height: 48px; }
+      .result-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+      .btn-download {
+        background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 800;
+        border-radius: 11px; padding: 11px 18px; min-height: 48px; display: inline-flex; align-items: center; gap: 8px; font-size: 15px;
+      }
+      .btn-download svg { width: 17px; height: 17px; }
+      .btn-ghost {
+        background: transparent; color: var(--studio-text); border: 1px solid var(--studio-line);
+        border-radius: 11px; padding: 11px 18px; min-height: 48px; cursor: pointer; font-weight: 700; font-size: 15px;
+        display: inline-flex; align-items: center; gap: 8px;
+      }
+      .btn-ghost svg { width: 16px; height: 16px; }
+
+      .history { margin-top: 20px; display: none; }
+      .history.show { display: block; }
+      .history h3 { font-size: 14px; letter-spacing: .05em; text-transform: uppercase; color: var(--studio-muted); margin: 0 0 10px; font-weight: 800; }
+      .history-item { display: flex; align-items: center; gap: 12px; background: var(--studio-2); border: 1px solid var(--studio-line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+      .history-item .htext { flex: 1; min-width: 0; }
+      .history-item .htext b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .history-item .htext span { font-size: 12.5px; color: var(--studio-muted); font-weight: 600; }
+      .history-item a, .history-item button {
+        flex: none; width: 44px; height: 44px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+        border: 1px solid var(--studio-line); background: var(--studio-3); color: var(--studio-text); cursor: pointer; text-decoration: none;
+      }
+      .history-item svg { width: 18px; height: 18px; }
+
+      /* Recording cleaner */
+      .dropzone {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+        border: 2px dashed var(--studio-line); border-radius: 14px; background: var(--studio-2);
+        padding: 30px 18px; text-align: center; cursor: pointer; min-height: 120px;
+      }
+      .dropzone:hover, .dropzone.drag { border-color: var(--accent); }
+      .dropzone svg { width: 30px; height: 30px; color: var(--accent); margin-bottom: 4px; }
+      .dropzone .dz-big { font-weight: 800; font-size: 16px; color: var(--studio-text); }
+      .dropzone .dz-small { font-size: 13px; color: var(--studio-muted); font-weight: 600; }
+      .rec-or { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--studio-muted); font-weight: 700; font-size: 13px; }
+      .rec-or::before, .rec-or::after { content: ""; flex: 1; height: 1px; background: var(--studio-line); }
+      .rec-btn { width: 100%; justify-content: center; }
+      .rec-btn.recording { border-color: var(--err); color: #ff9c9c; }
+      .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--err); display: none; }
+      .rec-btn.recording .rec-dot { display: inline-block; animation: pulse 1s ease-in-out infinite; }
+      @keyframes pulse { 50% { opacity: .25; } }
+      @media (prefers-reduced-motion: reduce) { .rec-btn.recording .rec-dot { animation: none; } }
+
+      /* Credits */
+      .credits { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 22px; margin-top: 16px; }
+      .credits summary { cursor: pointer; font-family: "Sora", sans-serif; font-weight: 700; font-size: 16.5px; padding: 14px 0; }
+      .credits ul { margin: 0 0 16px; padding-left: 20px; color: var(--muted); font-weight: 500; font-size: 14.5px; }
+      .credits li { margin-bottom: 7px; }
+      .credits a { color: var(--accent-strong); font-weight: 700; }
+
+      /* Clean panel */
+      .clean-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+      .clean-note { color: var(--studio-muted); font-size: 13.5px; margin: 12px 0 0; font-weight: 500; }
+      .toast { margin-top: 14px; font-weight: 700; font-size: 14px; color: var(--accent); display: none; }
+      .toast.show { display: block; }
+
+      /* ---------- Info sections ---------- */
+      section.info { padding: 8px 0 6px; }
+      .sec-head { text-align: center; margin: 26px 0 20px; }
+      .sec-head h2 { font-family: "Sora", sans-serif; font-size: clamp(24px, 4vw, 32px); margin: 0 0 8px; letter-spacing: -0.01em; }
+      .sec-head p { color: var(--muted); margin: 0 auto; max-width: 560px; font-weight: 500; }
+      .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .step { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+      .step .num {
+        width: 40px; height: 40px; border-radius: 12px; background: var(--studio); color: var(--accent);
+        font-family: "Sora", sans-serif; font-weight: 800; font-size: 17px;
+        display: flex; align-items: center; justify-content: center; margin-bottom: 14px;
+      }
+      .step h3 { margin: 0 0 6px; font-size: 17px; font-family: "Sora", sans-serif; }
+      .step p { margin: 0; color: var(--muted); font-size: 14.5px; font-weight: 500; }
+      .features { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .feature { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; display: flex; gap: 16px; }
+      .feature .ic { width: 46px; height: 46px; flex: none; border-radius: 13px; background: var(--bg-soft); display: flex; align-items: center; justify-content: center; color: var(--accent-strong); }
+      .feature .ic svg { width: 23px; height: 23px; }
+      .feature h3 { margin: 2px 0 6px; font-size: 16.5px; font-family: "Sora", sans-serif; }
+      .feature p { margin: 0; color: var(--muted); font-size: 14.5px; font-weight: 500; }
+      .urdu-note {
+        margin: 16px 0 0; background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--accent);
+        border-radius: var(--radius); padding: 20px 22px;
+      }
+      .urdu-note h3 { margin: 0 0 6px; font-size: 16.5px; font-family: "Sora", sans-serif; }
+      .urdu-note p { margin: 0; color: var(--muted); font-size: 14.5px; font-weight: 500; }
+      footer { padding: 34px 0 42px; text-align: center; color: var(--muted); font-size: 13.5px; font-weight: 500; }
+      footer a { color: var(--accent-strong); font-weight: 700; }
+
+      @media (max-width: 720px) {
+        .hero { padding-top: 30px; }
+        .studio { padding: 18px 16px 20px; border-radius: 20px; }
+        .grid-2, .steps, .features { grid-template-columns: 1fr; }
+        .tab small { display: none; }
+        .tab { font-size: 13.5px; padding: 10px 5px; gap: 5px; }
+        .tab svg { width: 15px; height: 15px; }
+        .hero-stats { gap: 6px 20px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <!-- Hero -->
+      <header class="hero">
+        <div class="badges">
+          <span class="badge gold">100% Free</span>
+          <span class="badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            Browser mein chalta hai
+          </span>
+          <span class="badge">No sign-up</span>
+        </div>
+        <h1>Free AI <span class="hl">Voice Generator</span></h1>
+        <p>English script se professional AI awaaz banayein, ya apni recording ka shor saaf karein — muft, baghair account ke. Sab kuch aap ke apne browser mein hota hai.</p>
+        <div class="hero-stats">
+          <div><b>31</b><span>Voices</span></div>
+          <div><b>2</b><span>Languages · EN / Hindi</span></div>
+          <div><b>$0</b><span>Hamesha free</span></div>
+          <div><b>∞</b><span>Unlimited use</span></div>
+        </div>
+      </header>
+
+      <!-- Studio -->
+      <div class="studio" id="studio">
+        <div class="tabs" role="tablist" aria-label="Tool chunain">
+          <button class="tab" role="tab" id="tab-generate" aria-selected="true" aria-controls="panel-generate">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+            <span class="tab-text">Awaaz banayein<small>Generate voice</small></span>
+          </button>
+          <button class="tab" role="tab" id="tab-clean" aria-selected="false" aria-controls="panel-clean">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h2.5l2-7 3.5 14 3-10 2 3H21"/></svg>
+            <span class="tab-text">Recording saaf karein<small>Noise removal</small></span>
+          </button>
+          <button class="tab" role="tab" id="tab-script" aria-selected="false" aria-controls="panel-script">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 3.5 12 2l2.1 1.5L17 3l.6 2.9L20.5 7l-1.5 2.6L20.5 12l-2.9 1.1L17 16l-2.9-.5L12 17l-2.1-1.5L7 16l-.6-2.9L3.5 12 5 9.6 3.5 7l2.9-1.1L7 3l2.9.5Z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span class="tab-text">Script saaf karein<small>Clean script</small></span>
+          </button>
+        </div>
+
+        <!-- Generate panel -->
+        <div id="panel-generate" role="tabpanel" aria-labelledby="tab-generate">
+          <p class="field-label">Awaaz ki zaban <span class="en">Voice language</span></p>
+          <div class="lang-toggle">
+            <button type="button" class="lang-btn" id="lang-en" aria-pressed="true">
+              <span class="big">English</span><span class="small">US aur UK accents</span>
+            </button>
+            <button type="button" class="lang-btn" id="lang-hi" aria-pressed="false">
+              <span class="big">Hindi</span><span class="small">Devanagari script ke liye</span>
+            </button>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="voice">Awaaz chunein <span class="en">Voice</span></label>
+              <select id="voice"></select>
+            </div>
+            <div>
+              <label class="field-label" for="speed">Raftar <span class="en">Speed: <span id="speed-val">1.00×</span></span></label>
+              <div class="speed-wrap">
+                <input type="range" id="speed" min="0.75" max="1.4" step="0.05" value="1" />
+                <div class="speed-scale"><span>0.75× Slow</span><span>1.0× Natural</span><span>1.4× Fast</span></div>
+              </div>
+            </div>
+          </div>
+
+          <label class="field-label" for="script">Apna script yahan likhein ya paste karein <span class="en" id="script-lang-label">English script</span></label>
+          <div class="script-tools">
+            <button type="button" class="chip-btn" id="btn-sample">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M6 16.5 16.8 5.7a2.1 2.1 0 0 1 3 3L9 19.5 5 21l1-4.5Z"/></svg>
+              Misal bharein
+            </button>
+            <button type="button" class="chip-btn" id="btn-clear">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+              Saaf karein
+            </button>
+          </div>
+          <textarea id="script" placeholder="Paste your English script here… (e.g. Welcome! Today you will learn how to create studio-quality voiceovers for free, right inside your browser.)"></textarea>
+          <div class="counts">
+            <span id="count-chars">0 characters</span>
+            <span id="count-words">0 words</span>
+            <span id="count-time">~0 sec ki audio (andazan)</span>
+          </div>
+
+          <button type="button" class="generate-btn" id="btn-generate">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+            <span id="btn-generate-text">Awaaz banayein (Generate)</span>
+          </button>
+          <p class="model-note">Pehli dafa voice model taqreeban 88 MB ka download hoga — is ke liye Wi-Fi behtar hai. Phone par awaaz banne mein kuch waqt lag sakta hai; laptop par ye tez chalta hai. Model ek dafa download ho kar browser mein save ho jata hai, dobara download nahi hota.</p>
+
+          <div class="status" id="status" role="status" aria-live="polite">
+            <div class="status-box">
+              <div class="status-line"><span class="spinner" id="status-spinner"></span><span id="status-text">Model load ho raha hai…</span></div>
+              <div class="progress"><div id="progress-bar"></div></div>
+              <div class="status-sub" id="status-sub"></div>
+            </div>
+          </div>
+
+          <div class="result" id="result">
+            <div class="result-box">
+              <div class="result-head">
+                <b>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.6 5.4a9 9 0 0 1 0 13.2"/></svg>
+                  Aap ki awaaz tayyar hai
+                </b>
+                <span class="result-meta" id="result-meta"></span>
+              </div>
+              <audio id="player" controls preload="metadata"></audio>
+              <div class="result-actions">
+                <a class="btn-download" id="btn-download" href="#" download="voiceover.wav">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                  WAV Download karein
+                </a>
+                <button type="button" class="btn-ghost" id="btn-mp3">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                  <span id="btn-mp3-text">MP3 Download karein</span>
+                </button>
+                <button type="button" class="btn-ghost" id="btn-again">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+                  Dobara banayein
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="history" id="history">
+            <h3>Is session ki awaazein</h3>
+            <div id="history-list"></div>
+          </div>
+        </div>
+
+        <!-- Recording cleaner panel -->
+        <div id="panel-clean" role="tabpanel" aria-labelledby="tab-clean" hidden>
+          <p class="field-label">Apni recording upload karein <span class="en">Noise removal — every language</span></p>
+          <label class="dropzone" id="dropzone" for="rec-file">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
+            <span class="dz-big" id="dz-text">Audio file chunein ya yahan drop karein</span>
+            <span class="dz-small">MP3, WAV, M4A, OGG — recording browser se bahar nahi jati</span>
+          </label>
+          <input type="file" id="rec-file" accept="audio/*" hidden />
+          <div class="rec-or"><span>ya</span></div>
+          <button type="button" class="btn-ghost rec-btn" id="btn-record">
+            <span class="rec-dot"></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+            <span id="record-label">Mic se record karein</span>
+          </button>
+
+          <div id="rec-source" hidden>
+            <p class="field-label" style="margin-top:22px;">Asli recording <span class="en" id="rec-name"></span></p>
+            <audio id="rec-original" controls preload="metadata"></audio>
+            <button type="button" class="generate-btn" id="btn-denoise">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h2.5l2-7 3.5 14 3-10 2 3H21"/></svg>
+              <span id="btn-denoise-text">Shor saaf karein (Clean)</span>
+            </button>
+            <p class="model-note">RNNoise AI background ka shor — pankha, traffic, hawa — kam kar ke awaaz saaf aur wazeh karta hai. Ye har zaban ki recording par kaam karta hai, Urdu sameit.</p>
+          </div>
+
+          <div class="status" id="clean-status" role="status" aria-live="polite">
+            <div class="status-box">
+              <div class="status-line"><span class="spinner" id="clean-spinner"></span><span id="clean-status-text">Tayyari ho rahi hai…</span></div>
+              <div class="progress"><div id="clean-progress-bar"></div></div>
+              <div class="status-sub" id="clean-status-sub"></div>
+            </div>
+          </div>
+
+          <div class="result" id="clean-result">
+            <div class="result-box">
+              <div class="result-head">
+                <b>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                  Saaf recording tayyar hai
+                </b>
+                <span class="result-meta" id="clean-meta"></span>
+              </div>
+              <audio id="rec-cleaned" controls preload="metadata"></audio>
+              <div class="result-actions">
+                <a class="btn-download" id="btn-clean-wav" href="#" download="cleaned-recording.wav">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                  WAV Download karein
+                </a>
+                <button type="button" class="btn-ghost" id="btn-clean-mp3">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                  <span id="btn-clean-mp3-text">MP3 Download karein</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Script clean panel -->
+        <div id="panel-script" role="tabpanel" aria-labelledby="tab-script" hidden>
+          <label class="field-label" for="clean-input">Ganda script yahan paste karein <span class="en">Paste raw script</span></label>
+          <textarea id="clean-input" placeholder="Misal: [Music starts] **Hello** everyone!! 🎙️ Check this link https://example.com … (pause) — paste karein, saaf script neeche mil jayega."></textarea>
+          <div class="clean-actions">
+            <button type="button" class="generate-btn" id="btn-clean" style="width:auto; margin-top:0; padding:13px 26px; font-size:16px; min-height:52px;">
+              Script saaf karein
+            </button>
+            <button type="button" class="btn-ghost" id="btn-clean-use" disabled>
+              Saaf script ko Generate mein use karein
+            </button>
+            <button type="button" class="btn-ghost" id="btn-clean-copy" disabled>
+              Copy karein
+            </button>
+          </div>
+          <p class="clean-note">Ye tool script se markdown (**bold**, # heading), [bracket wali hidayat], (pause jaisi stage directions), links aur emojis hata kar sirf bolne wala text rakhta hai — taake AI awaaz bilkul saaf bane.</p>
+          <label class="field-label" for="clean-output" style="margin-top:20px;">Saaf script <span class="en">Cleaned script</span></label>
+          <textarea id="clean-output" readonly placeholder="Saaf script yahan aayega…"></textarea>
+          <p class="toast" id="clean-toast" role="status"></p>
+        </div>
+      </div>
+
+      <!-- How it works -->
+      <section class="info">
+        <div class="sec-head">
+          <h2>Kaise kaam karta hai</h2>
+          <p>Teen asaan steps — koi software install nahi, koi account nahi.</p>
+        </div>
+        <div class="steps">
+          <div class="step">
+            <div class="num">1</div>
+            <h3>Script likhein</h3>
+            <p>Apna English ya Hindi script box mein paste karein. Lamba script bhi chalega — tool use khud hissoun mein baant kar poori audio ek saath jod deta hai.</p>
+          </div>
+          <div class="step">
+            <div class="num">2</div>
+            <h3>Awaaz aur raftaar chunein</h3>
+            <p>US aur UK English ki female aur male voices, ya Hindi voices mein se apni pasand ki awaaz chunein aur raftaar 0.75× se 1.4× tak set karein.</p>
+          </div>
+          <div class="step">
+            <div class="num">3</div>
+            <h3>Sunein aur download karein</h3>
+            <p>Awaaz browser mein hi banti hai. Play kar ke sunein, pasand aaye to ek tap par MP3 ya WAV file download kar lein — videos aur projects mein use karne ke liye tayyar.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section class="info">
+        <div class="sec-head">
+          <h2>Kyun use karein</h2>
+        </div>
+        <div class="features">
+          <div class="feature">
+            <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+            <div>
+              <h3>100% privacy — kuch mehfooz nahi hota</h3>
+              <p>Aap ki recording aur script kabhi kisi server par nahi jate. Awaaz saaf karne aur banane ka poora amal aap ke apne computer ya mobile ke browser mein hota hai, aur page band karte hi audio khud khatam ho jati hai.</p>
+            </div>
+          </div>
+          <div class="feature">
+            <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
+            <div>
+              <h3>Zaban — banana English/Hindi, safai har zaban</h3>
+              <p>Awaaz banana English (US aur UK) aur Hindi (Devanagari) mein hai. Awaaz saaf karna har zaban ki recording par kaam karta hai, Urdu sameit — apni Urdu recording ka shor bhi yahin saaf karein.</p>
+            </div>
+          </div>
+          <div class="feature">
+            <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/></svg></div>
+            <div>
+              <h3>Unlimited aur bilkul free</h3>
+              <p>Koi credits nahi, koi roz ki limit nahi, koi subscription nahi. Ye open-source Kokoro model hai jo aap ke device par chalta hai — jitni chaaho awaazein banayein.</p>
+            </div>
+          </div>
+          <div class="feature">
+            <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg></div>
+            <div>
+              <h3>MP3 aur WAV download</h3>
+              <p>Har awaaz aur saaf recording dono formats mein milti hai: MP3 (halki file, har app mein chalti hai) aur 24 kHz WAV (studio quality). Kisi bhi video editor (CapCut, Premiere, VN) mein seedha import kar ke use karein.</p>
+            </div>
+          </div>
+        </div>
+        <div class="urdu-note">
+          <h3>Urdu ke baare mein seedhi baat</h3>
+          <p>Urdu ki AI awaaz is free model (Kokoro) mein shamil nahi hai — awaaz sirf English aur Hindi mein banti hai. Lekin recording saaf karne wala tool Urdu sameit har zaban par kaam karta hai, to apni Urdu recording ka shor yahin khatam karein.</p>
+        </div>
+      </section>
+
+      <!-- Open-source credits -->
+      <section class="info">
+        <details class="credits">
+          <summary>Open-source credits</summary>
+          <ul>
+            <li>RNNoise noise suppression, Xiph.Org Foundation and Mozilla (BSD-3-Clause)</li>
+            <li>@shiguredo/rnnoise-wasm 2025.1.5, Shiguredo Inc. (Apache-2.0)</li>
+            <li>@breezystack/lamejs 1.2.7, MP3 encoder based on LAME (LGPL-3.0)</li>
+            <li>kokoro-js 1.2.1 and the <a href="https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX" target="_blank" rel="noopener">Kokoro-82M</a> voice model (Apache-2.0)</li>
+            <li>eSpeak NG, Hindi pronunciation, via @echogarden/espeak-ng-emscripten 0.3.5 (GPL-3.0)</li>
+          </ul>
+        </details>
+      </section>
+
+      <footer>
+        <p>Sab tools open-source hain aur aap ke browser mein chalte hain — koi data server par nahi jata.</p>
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ---------------- Voices ---------------- */
+        var VOICES = {
+          en: [
+            { group: "US Female — American", items: [
+              ["af_heart", "Heart — US Female (Sab se popular)"],
+              ["af_bella", "Bella — US Female"],
+              ["af_nicole", "Nicole — US Female"],
+              ["af_sarah", "Sarah — US Female"],
+              ["af_sky", "Sky — US Female"],
+              ["af_alloy", "Alloy — US Female"],
+              ["af_aoede", "Aoede — US Female"],
+              ["af_jessica", "Jessica — US Female"],
+              ["af_kore", "Kore — US Female"],
+              ["af_nova", "Nova — US Female"],
+              ["af_river", "River — US Female"]
+            ]},
+            { group: "US Male — American", items: [
+              ["am_adam", "Adam — US Male"],
+              ["am_michael", "Michael — US Male"],
+              ["am_liam", "Liam — US Male"],
+              ["am_eric", "Eric — US Male"],
+              ["am_echo", "Echo — US Male"],
+              ["am_fenrir", "Fenrir — US Male"],
+              ["am_onyx", "Onyx — US Male"],
+              ["am_puck", "Puck — US Male"]
+            ]},
+            { group: "UK Female — British", items: [
+              ["bf_emma", "Emma — UK Female"],
+              ["bf_alice", "Alice — UK Female"],
+              ["bf_isabella", "Isabella — UK Female"],
+              ["bf_lily", "Lily — UK Female"]
+            ]},
+            { group: "UK Male — British", items: [
+              ["bm_george", "George — UK Male (Documentary)"],
+              ["bm_daniel", "Daniel — UK Male"],
+              ["bm_fable", "Fable — UK Male"],
+              ["bm_lewis", "Lewis — UK Male"]
+            ]}
+          ],
+          hi: [
+            { group: "Hindi Female", items: [
+              ["hf_alpha", "Alpha — Hindi Female"],
+              ["hf_beta", "Beta — Hindi Female"]
+            ]},
+            { group: "Hindi Male", items: [
+              ["hm_omega", "Omega — Hindi Male"],
+              ["hm_psi", "Psi — Hindi Male"]
+            ]}
+          ]
+        };
+
+        var SAMPLE_EN = "Welcome to the Voice Generator! Today you will learn how to create studio-quality voiceovers for free, right inside your browser. No account, no payment, and no limits. Just type your script, choose a voice, and download your audio.";
+        var SAMPLE_HI = "नमस्ते! यह एक मुफ़्त आवाज़ जनरेटर है। आप यहाँ अपना हिंदी स्क्रिप्ट लिखकर सुंदर आवाज़ बना सकते हैं और उसे डाउनलोड भी कर सकते हैं।";
+
+        /* ---------------- Elements ---------------- */
+        var $ = function (id) { return document.getElementById(id); };
+        var voiceSel = $("voice"), speedRange = $("speed"), speedVal = $("speed-val"),
+            scriptBox = $("script"), statusBox = $("status"), statusText = $("status-text"),
+            statusSub = $("status-sub"), progressBar = $("progress-bar"), statusSpinner = $("status-spinner"),
+            btnGenerate = $("btn-generate"), btnGenText = $("btn-generate-text"),
+            resultBox = $("result"), player = $("player"), btnDownload = $("btn-download"),
+            resultMeta = $("result-meta"), historyBox = $("history"), historyList = $("history-list"),
+            scriptLangLabel = $("script-lang-label");
+
+        var lang = "en";
+        var currentSampleRate = 24000;
+        var generating = false;
+
+        function fillVoices() {
+          voiceSel.innerHTML = "";
+          VOICES[lang].forEach(function (g) {
+            var og = document.createElement("optgroup");
+            og.label = g.group;
+            g.items.forEach(function (it) {
+              var o = document.createElement("option");
+              o.value = it[0]; o.textContent = it[1];
+              og.appendChild(o);
+            });
+            voiceSel.appendChild(og);
+          });
+          voiceSel.value = lang === "en" ? "bm_george" : "hf_alpha";
+        }
+
+        function setLang(newLang) {
+          lang = newLang;
+          $("lang-en").setAttribute("aria-pressed", lang === "en" ? "true" : "false");
+          $("lang-hi").setAttribute("aria-pressed", lang === "hi" ? "true" : "false");
+          scriptLangLabel.textContent = lang === "en" ? "English script" : "Hindi script (Devanagari)";
+          scriptBox.placeholder = lang === "en"
+            ? "Paste your English script here… (e.g. Welcome! Today you will learn how to create studio-quality voiceovers for free, right inside your browser.)"
+            : "अपना हिंदी स्क्रिप्ट यहाँ लिखें या पेस्ट करें…";
+          scriptBox.dir = lang === "hi" ? "ltr" : "ltr";
+          fillVoices();
+        }
+        $("lang-en").addEventListener("click", function () { setLang("en"); });
+        $("lang-hi").addEventListener("click", function () { setLang("hi"); });
+
+        /* ---------------- Counts ---------------- */
+        function updateCounts() {
+          var t = scriptBox.value;
+          var chars = t.length;
+          var words = t.trim() ? t.trim().split(/\s+/).length : 0;
+          var secs = Math.round((chars / 14) / parseFloat(speedRange.value)); // ~840 chars/min at 1x
+          $("count-chars").textContent = chars.toLocaleString("en-US") + " characters";
+          $("count-words").textContent = words.toLocaleString("en-US") + " words";
+          $("count-time").textContent = "~" + secs + " sec ki audio (andazan)";
+          speedVal.textContent = parseFloat(speedRange.value).toFixed(2) + "×";
+        }
+        scriptBox.addEventListener("input", updateCounts);
+        speedRange.addEventListener("input", updateCounts);
+
+        $("btn-sample").addEventListener("click", function () {
+          scriptBox.value = lang === "en" ? SAMPLE_EN : SAMPLE_HI;
+          updateCounts(); scriptBox.focus();
+        });
+        $("btn-clear").addEventListener("click", function () {
+          scriptBox.value = ""; updateCounts(); scriptBox.focus();
+        });
+
+        /* ---------------- Tabs ---------------- */
+        function selectTab(which) {
+          ["generate", "clean", "script"].forEach(function (k) {
+            $("tab-" + k).setAttribute("aria-selected", which === k ? "true" : "false");
+            $("panel-" + k).hidden = which !== k;
+          });
+        }
+        $("tab-generate").addEventListener("click", function () { selectTab("generate"); });
+        $("tab-clean").addEventListener("click", function () { selectTab("clean"); });
+        $("tab-script").addEventListener("click", function () { selectTab("script"); });
+
+        /* ---------------- Status ---------------- */
+        function showStatus(text, sub, pct, isError) {
+          statusBox.classList.add("show");
+          statusBox.classList.toggle("error", !!isError);
+          statusSpinner.style.display = isError ? "none" : "";
+          statusText.textContent = text;
+          statusSub.textContent = sub || "";
+          progressBar.style.width = (pct == null ? 0 : Math.max(0, Math.min(100, pct))) + "%";
+        }
+        function hideStatus() { statusBox.classList.remove("show", "error"); }
+
+        /* ---------------- Kokoro loading ---------------- */
+        var ttsPromise = null;
+        var fileProgress = {};
+
+        function overallProgress() {
+          var loaded = 0, total = 0;
+          Object.keys(fileProgress).forEach(function (k) {
+            loaded += fileProgress[k].loaded || 0;
+            total += fileProgress[k].total || 0;
+          });
+          return total > 0 ? (loaded / total) * 100 : 0;
+        }
+
+        function loadTTS() {
+          if (ttsPromise) return ttsPromise;
+          ttsPromise = (async function () {
+            var mod = await import("https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm");
+            var tts = await mod.KokoroTTS.from_pretrained(
+              "onnx-community/Kokoro-82M-v1.0-ONNX",
+              {
+                dtype: "q8",
+                device: "wasm",
+                progress_callback: function (p) {
+                  if (p && p.status === "progress" && p.file) {
+                    fileProgress[p.file] = { loaded: p.loaded || 0, total: p.total || 0 };
+                    var pct = overallProgress();
+                    var mb = 0, totMb = 0;
+                    Object.keys(fileProgress).forEach(function (k) {
+                      mb += (fileProgress[k].loaded || 0) / 1048576;
+                      totMb += (fileProgress[k].total || 0) / 1048576;
+                    });
+                    showStatus(
+                      "Voice model download ho raha hai… (" + Math.round(pct) + "%)",
+                      mb.toFixed(0) + " MB / " + (totMb ? totMb.toFixed(0) : "88") + " MB — pehli dafa hi download hoga, phir save ho jayega.",
+                      pct, false
+                    );
+                  }
+                }
+              }
+            );
+            return tts;
+          })();
+          ttsPromise.catch(function () { ttsPromise = null; fileProgress = {}; });
+          return ttsPromise;
+        }
+
+        /* ---------------- Text chunking + WAV ---------------- */
+        function splitText(text) {
+          var clean = text.replace(/\s+/g, " ").trim();
+          var sentences = clean.match(/[^.!?…।]+[.!?…।]+["'”’)]*\s*|[^.!?…।]+$/g) || [clean];
+          var chunks = [], cur = "";
+          sentences.forEach(function (s) {
+            s = s.trim();
+            if (!s) return;
+            if (s.length > 320) {
+              if (cur) { chunks.push(cur); cur = ""; }
+              var parts = s.match(/.{1,320}(?=\s)|.{1,320}$/g) || [s];
+              parts.forEach(function (p) { chunks.push(p.trim()); });
+              return;
+            }
+            if ((cur + " " + s).trim().length <= 320) { cur = (cur + " " + s).trim(); }
+            else { if (cur) chunks.push(cur); cur = s; }
+          });
+          if (cur) chunks.push(cur);
+          return chunks.filter(Boolean);
+        }
+
+        function encodeWav(samples, sampleRate) {
+          var buffer = new ArrayBuffer(44 + samples.length * 2);
+          var view = new DataView(buffer);
+          function wstr(off, s) { for (var i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); }
+          wstr(0, "RIFF"); view.setUint32(4, 36 + samples.length * 2, true); wstr(8, "WAVE");
+          wstr(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+          view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+          view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+          wstr(36, "data"); view.setUint32(40, samples.length * 2, true);
+          var off = 44;
+          for (var i = 0; i < samples.length; i++, off += 2) {
+            var v = Math.max(-1, Math.min(1, samples[i]));
+            view.setInt16(off, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+          }
+          return new Blob([buffer], { type: "audio/wav" });
+        }
+
+        /* ---------------- MP3 encoding (lamejs) ---------------- */
+        var lamePromise = null;
+        function loadLame() {
+          if (!lamePromise) {
+            lamePromise = import("https://cdn.jsdelivr.net/npm/@breezystack/lamejs@1.2.7/+esm").then(function (m) {
+              var E = m.Mp3Encoder || (m.default && m.default.Mp3Encoder) || m.default;
+              if (!E) throw new Error("MP3 encoder load nahi hua");
+              return E;
+            });
+            lamePromise.catch(function () { lamePromise = null; });
+          }
+          return lamePromise;
+        }
+
+        async function encodeMp3(samples, sampleRate) {
+          var Mp3Encoder = await loadLame();
+          var enc = new Mp3Encoder(1, sampleRate, 128);
+          var parts = [], block = 1152, i, j, v;
+          for (i = 0; i < samples.length; i += block) {
+            var chunk = samples.subarray(i, Math.min(samples.length, i + block));
+            var int16 = new Int16Array(chunk.length);
+            for (j = 0; j < chunk.length; j++) {
+              v = Math.max(-1, Math.min(1, chunk[j]));
+              int16[j] = v < 0 ? v * 0x8000 : v * 0x7fff;
+            }
+            var d = enc.encodeBuffer(int16);
+            if (d && d.length) parts.push(new Uint8Array(d));
+          }
+          var end = enc.flush();
+          if (end && end.length) parts.push(new Uint8Array(end));
+          return new Blob(parts, { type: "audio/mpeg" });
+        }
+
+        function triggerDownload(url, name) {
+          var a = document.createElement("a");
+          a.href = url; a.download = name;
+          document.body.appendChild(a); a.click(); a.remove();
+        }
+
+        function fmtDuration(sec) {
+          sec = Math.round(sec);
+          if (sec < 60) return sec + " sec";
+          return Math.floor(sec / 60) + " min " + (sec % 60) + " sec";
+        }
+
+        /* ---------------- History ---------------- */
+        var historyCount = 0;
+        var lastGenSamples = null, lastGenRate = 24000, lastGenMp3Url = null;
+        function addHistory(url, voiceLabel, durSec, snippet, samples, rate) {
+          historyCount++;
+          var myNum = historyCount;
+          historyBox.classList.add("show");
+          var item = document.createElement("div");
+          item.className = "history-item";
+          var txt = document.createElement("div");
+          txt.className = "htext";
+          var b = document.createElement("b"); b.textContent = snippet || "Voiceover " + historyCount;
+          var s = document.createElement("span"); s.textContent = voiceLabel + " · " + fmtDuration(durSec);
+          txt.appendChild(b); txt.appendChild(s);
+          var play = document.createElement("button");
+          play.type = "button"; play.title = "Sunein"; play.setAttribute("aria-label", "Sunein");
+          play.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>';
+          play.addEventListener("click", function () {
+            player.src = url; player.play();
+            resultBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          });
+          var mp3 = document.createElement("button");
+          mp3.type = "button"; mp3.title = "MP3 Download"; mp3.setAttribute("aria-label", "MP3 Download");
+          mp3.innerHTML = '<span style="font-size:10px;font-weight:800;">MP3</span>';
+          mp3.addEventListener("click", function () {
+            if (mp3.disabled || !samples) return;
+            mp3.disabled = true;
+            encodeMp3(samples, rate).then(function (blob) {
+              triggerDownload(URL.createObjectURL(blob), "voiceover-" + myNum + ".mp3");
+            }).catch(function () {}).then(function () { mp3.disabled = false; });
+          });
+          var dl = document.createElement("a");
+          dl.href = url; dl.download = "voiceover-" + myNum + ".wav";
+          dl.title = "Download"; dl.setAttribute("aria-label", "Download");
+          dl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>';
+          item.appendChild(txt); item.appendChild(play); item.appendChild(mp3); item.appendChild(dl);
+          historyList.insertBefore(item, historyList.firstChild);
+        }
+
+        /* ---------------- Generate ---------------- */
+        async function generate() {
+          if (generating) return;
+          var text = scriptBox.value.trim();
+          if (!text) {
+            showStatus("Pehle script likhein", "Upar wale box mein apna English ya Hindi script paste karein, phir Generate dabayein.", 0, true);
+            scriptBox.focus();
+            return;
+          }
+          generating = true;
+          btnGenerate.disabled = true;
+          btnGenText.textContent = "Awaaz ban rahi hai…";
+          resultBox.classList.remove("show");
+          try {
+            showStatus("Voice model load ho raha hai…", "Agar pehli dafa hai to model download hoga — thora intezaar karein.", 2, false);
+            var tts = await loadTTS();
+            var chunks = splitText(text);
+            var voice = voiceSel.value;
+            var speed = parseFloat(speedRange.value);
+            var all = [], totalLen = 0;
+            for (var i = 0; i < chunks.length; i++) {
+              showStatus(
+                chunks.length > 1 ? ("Awaaz ban rahi hai — hissa " + (i + 1) + " / " + chunks.length) : "Awaaz ban rahi hai…",
+                "Script ke " + chunks.length + " hisse hain. Page band na karein.",
+                (i / chunks.length) * 100, false
+              );
+              var audio = await tts.generate(chunks[i], { voice: voice, speed: speed });
+              currentSampleRate = audio.sampling_rate || 24000;
+              all.push(audio.audio); totalLen += audio.audio.length;
+            }
+            var merged = new Float32Array(totalLen), pos = 0;
+            all.forEach(function (a) { merged.set(a, pos); pos += a.length; });
+            var blob = encodeWav(merged, currentSampleRate);
+            var url = URL.createObjectURL(blob);
+            var durSec = totalLen / currentSampleRate;
+            player.src = url;
+            btnDownload.href = url;
+            lastGenSamples = merged; lastGenRate = currentSampleRate; lastGenMp3Url = null;
+            var voiceLabel = voiceSel.options[voiceSel.selectedIndex].textContent;
+            resultMeta.textContent = voiceLabel + " · " + fmtDuration(durSec) + " · WAV";
+            resultBox.classList.add("show");
+            hideStatus();
+            addHistory(url, voiceLabel, durSec, text.slice(0, 60), merged, currentSampleRate);
+            player.play().catch(function () {});
+            resultBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          } catch (err) {
+            showStatus(
+              "Awaaz nahi ban saki",
+              "Internet check kar ke dobara koshish karein. Agar masla barqarar rahe to browser refresh kar ke phir try karein. (" + (err && err.message ? String(err.message).slice(0, 120) : "network error") + ")",
+              0, true
+            );
+          } finally {
+            generating = false;
+            btnGenerate.disabled = false;
+            btnGenText.textContent = "Awaaz banayein (Generate)";
+          }
+        }
+        btnGenerate.addEventListener("click", generate);
+        $("btn-again").addEventListener("click", generate);
+
+        $("btn-mp3").addEventListener("click", async function () {
+          if (!lastGenSamples) return;
+          if (lastGenMp3Url) { triggerDownload(lastGenMp3Url, "voiceover.mp3"); return; }
+          var btn = $("btn-mp3"), label = $("btn-mp3-text");
+          btn.disabled = true; label.textContent = "MP3 ban raha hai…";
+          try {
+            var blob = await encodeMp3(lastGenSamples, lastGenRate);
+            lastGenMp3Url = URL.createObjectURL(blob);
+            triggerDownload(lastGenMp3Url, "voiceover.mp3");
+            label.textContent = "MP3 Download karein";
+          } catch (e) {
+            label.textContent = "MP3 nahi bana — dobara dabayein";
+          } finally { btn.disabled = false; }
+        });
+
+        /* ---------------- Script cleaner ---------------- */
+        function cleanScript(raw) {
+          var t = raw;
+          t = t.replace(/https?:\/\/\S+/g, " ");              // links
+          t = t.replace(/\[[^\]]*\]/g, " ");                    // [stage directions]
+          t = t.replace(/\((?:pause|music|beat|silence|applause|laughter|sound|fx|sfx|intro|outro)[^)]*\)/gi, " "); // (pause) etc.
+          t = t.replace(/[*_#>`~]+/g, " ");                     // markdown symbols
+          t = t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, " "); // emojis
+          t = t.replace(/[!]{2,}/g, "!").replace(/[?]{2,}/g, "?");
+          t = t.replace(/\s+([,.!?;:])/g, "$1");
+          t = t.replace(/[ \t]+/g, " ");
+          t = t.replace(/\n{3,}/g, "\n\n");
+          return t.trim();
+        }
+        var cleanedText = "";
+        $("btn-clean").addEventListener("click", function () {
+          var raw = $("clean-input").value;
+          var toast = $("clean-toast");
+          if (!raw.trim()) {
+            toast.textContent = "Pehle upar wale box mein script paste karein.";
+            toast.classList.add("show");
+            return;
+          }
+          cleanedText = cleanScript(raw);
+          $("clean-output").value = cleanedText;
+          $("btn-clean-use").disabled = !cleanedText;
+          $("btn-clean-copy").disabled = !cleanedText;
+          var removed = raw.length - cleanedText.length;
+          toast.textContent = "Script saaf ho gaya — " + Math.max(0, removed) + " fazool characters hata diye gaye.";
+          toast.classList.add("show");
+        });
+        $("btn-clean-use").addEventListener("click", function () {
+          if (!cleanedText) return;
+          scriptBox.value = cleanedText;
+          updateCounts();
+          selectTab("generate");
+          $("studio").scrollIntoView({ behavior: "smooth" });
+        });
+        $("btn-clean-copy").addEventListener("click", function () {
+          var toast = $("clean-toast");
+          function done() { toast.textContent = "Saaf script copy ho gaya."; toast.classList.add("show"); }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(cleanedText).then(done, function () {
+              $("clean-output").select(); document.execCommand("copy"); done();
+            });
+          } else {
+            $("clean-output").select(); document.execCommand("copy"); done();
+          }
+        });
+
+        /* ---------------- Recording cleaner (RNNoise) ---------------- */
+        var recBlob = null, cleanedSamples = null, cleanedMp3Url = null, denoising = false;
+        var fileInput = $("rec-file"), dz = $("dropzone");
+
+        function showCleanStatus(text, sub, pct, isError) {
+          var box = $("clean-status");
+          box.classList.add("show");
+          box.classList.toggle("error", !!isError);
+          $("clean-spinner").style.display = isError ? "none" : "";
+          $("clean-status-text").textContent = text;
+          $("clean-status-sub").textContent = sub || "";
+          $("clean-progress-bar").style.width = (pct == null ? 0 : Math.max(0, Math.min(100, pct))) + "%";
+        }
+
+        function setRecSource(blob, name) {
+          recBlob = blob; cleanedSamples = null; cleanedMp3Url = null;
+          $("rec-original").src = URL.createObjectURL(blob);
+          $("rec-name").textContent = name + (blob.size ? " · " + (blob.size / 1048576).toFixed(1) + " MB" : "");
+          $("dz-text").textContent = name;
+          $("rec-source").hidden = false;
+          $("clean-result").classList.remove("show");
+        }
+        fileInput.addEventListener("change", function () {
+          if (fileInput.files && fileInput.files[0]) setRecSource(fileInput.files[0], fileInput.files[0].name);
+        });
+        ["dragenter", "dragover"].forEach(function (ev) {
+          dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.add("drag"); });
+        });
+        ["dragleave", "drop"].forEach(function (ev) {
+          dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.remove("drag"); });
+        });
+        dz.addEventListener("drop", function (e) {
+          var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (f) setRecSource(f, f.name);
+        });
+
+        /* Mic recording */
+        var mediaRecorder = null, recChunks = [], isRecording = false, recStream = null;
+        $("btn-record").addEventListener("click", async function () {
+          var btn = $("btn-record"), label = $("record-label");
+          if (isRecording && mediaRecorder) { mediaRecorder.stop(); return; }
+          try {
+            recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          } catch (e) {
+            showCleanStatus("Mic ki ijazat nahi mili", "Browser settings mein mic allow karein, ya audio file upload kar lein.", 0, true);
+            return;
+          }
+          recChunks = [];
+          try { mediaRecorder = new MediaRecorder(recStream); }
+          catch (e2) {
+            showCleanStatus("Recording support nahi hai", "Is browser mein mic recording nahi ho sakti — audio file upload kar lein.", 0, true);
+            recStream.getTracks().forEach(function (t) { t.stop(); });
+            return;
+          }
+          mediaRecorder.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+          mediaRecorder.onstop = function () {
+            isRecording = false;
+            btn.classList.remove("recording");
+            label.textContent = "Mic se record karein";
+            if (recStream) recStream.getTracks().forEach(function (t) { t.stop(); });
+            var blob = new Blob(recChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+            if (blob.size) setRecSource(blob, "Mic recording");
+          };
+          mediaRecorder.start();
+          isRecording = true;
+          btn.classList.add("recording");
+          label.textContent = "Recording ho rahi hai — rokne ke liye dabayein";
+        });
+
+        var rnnoisePromise = null;
+        function loadRnnoise() {
+          if (!rnnoisePromise) {
+            rnnoisePromise = import("https://cdn.jsdelivr.net/npm/@shiguredo/rnnoise-wasm@2025.1.5/dist/rnnoise.js")
+              .then(function (m) { return m.Rnnoise.load(); });
+            rnnoisePromise.catch(function () { rnnoisePromise = null; });
+          }
+          return rnnoisePromise;
+        }
+
+        $("btn-denoise").addEventListener("click", async function () {
+          if (denoising || !recBlob) return;
+          denoising = true;
+          var btn = $("btn-denoise");
+          btn.disabled = true;
+          $("btn-denoise-text").textContent = "Saaf ho raha hai…";
+          $("clean-result").classList.remove("show");
+          try {
+            showCleanStatus("Recording parhi ja rahi hai…", "", 4, false);
+            var buf = await recBlob.arrayBuffer();
+            var AC = window.AudioContext || window.webkitAudioContext;
+            var actx = new AC();
+            var decoded = await actx.decodeAudioData(buf.slice(0));
+            actx.close();
+            var targetLen = Math.max(480, Math.round(decoded.duration * 48000));
+            var off = new OfflineAudioContext(1, targetLen, 48000);
+            var srcNode = off.createBufferSource();
+            srcNode.buffer = decoded;
+            srcNode.connect(off.destination);
+            srcNode.start();
+            var rendered = await off.startRendering();
+            var samples = rendered.getChannelData(0);
+
+            showCleanStatus("Noise model load ho raha hai…", "RNNoise pehli dafa load hoga — chand seconds.", 10, false);
+            var rn = await loadRnnoise();
+            var state = rn.createDenoiseState();
+            var fs = rn.frameSize || 480;
+            var out = new Float32Array(samples.length);
+            var frame = new Float32Array(fs);
+            var totalFrames = Math.ceil(samples.length / fs);
+            for (var i = 0; i < totalFrames; i++) {
+              frame.fill(0);
+              var segLen = Math.min(fs, samples.length - i * fs);
+              frame.set(samples.subarray(i * fs, i * fs + segLen));
+              for (var j = 0; j < fs; j++) frame[j] *= 32768;
+              state.processFrame(frame);
+              for (var k = 0; k < fs; k++) frame[k] /= 32768;
+              out.set(frame.subarray(0, segLen), i * fs);
+              if (i % 400 === 0) {
+                showCleanStatus(
+                  "Shor saaf ho raha hai… (" + Math.round((i / totalFrames) * 100) + "%)",
+                  "Lambi recording par kuch waqt lag sakta hai. Page band na karein.",
+                  10 + (i / totalFrames) * 90, false
+                );
+                await new Promise(function (r) { setTimeout(r, 0); });
+              }
+            }
+            state.destroy();
+            cleanedSamples = out; cleanedMp3Url = null;
+            var url = URL.createObjectURL(encodeWav(out, 48000));
+            $("rec-cleaned").src = url;
+            $("btn-clean-wav").href = url;
+            $("clean-meta").textContent = fmtDuration(out.length / 48000) + " · 48 kHz WAV";
+            $("clean-status").classList.remove("show", "error");
+            $("clean-result").classList.add("show");
+            $("clean-result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+          } catch (err) {
+            showCleanStatus(
+              "Recording saaf nahi ho saki",
+              "File ka format check kar ke dobara koshish karein. (" + (err && err.message ? String(err.message).slice(0, 120) : "error") + ")",
+              0, true
+            );
+          } finally {
+            denoising = false;
+            btn.disabled = false;
+            $("btn-denoise-text").textContent = "Shor saaf karein (Clean)";
+          }
+        });
+
+        $("btn-clean-mp3").addEventListener("click", async function () {
+          if (!cleanedSamples) return;
+          if (cleanedMp3Url) { triggerDownload(cleanedMp3Url, "cleaned-recording.mp3"); return; }
+          var btn = $("btn-clean-mp3"), label = $("btn-clean-mp3-text");
+          btn.disabled = true; label.textContent = "MP3 ban raha hai…";
+          try {
+            var blob = await encodeMp3(cleanedSamples, 48000);
+            cleanedMp3Url = URL.createObjectURL(blob);
+            triggerDownload(cleanedMp3Url, "cleaned-recording.mp3");
+            label.textContent = "MP3 Download karein";
+          } catch (e) {
+            label.textContent = "MP3 nahi bana — dobara dabayein";
+          } finally { btn.disabled = false; }
+        });
+
+        /* ---------------- Init ---------------- */
+        fillVoices();
+        voiceSel.value = "bm_george";
+        updateCounts();
+      })();
+    </script>
+  </body>
+</html>
