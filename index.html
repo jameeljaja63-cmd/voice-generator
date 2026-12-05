@@ -154,6 +154,8 @@
       .generate-btn svg { width: 20px; height: 20px; }
       .generate-btn:hover { background: var(--accent-strong); }
       .generate-btn:disabled { opacity: .55; cursor: wait; box-shadow: none; }
+      .cancel-btn { display: none; width: 100%; margin-top: 10px; justify-content: center; }
+      .cancel-btn.show { display: inline-flex; }
       .model-note { text-align: center; color: var(--studio-muted); font-size: 13px; margin: 12px 0 0; font-weight: 500; }
 
       .status { margin-top: 18px; display: none; }
@@ -362,7 +364,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
             <span id="btn-generate-text">Awaaz banayein (Generate)</span>
           </button>
-          <p class="model-note">Pehli dafa voice model taqreeban 88 MB ka download hoga — is ke liye Wi-Fi behtar hai. Phone par awaaz banne mein kuch waqt lag sakta hai; laptop par ye tez chalta hai. Model ek dafa download ho kar browser mein save ho jata hai, dobara download nahi hota.</p>
+          <button type="button" class="btn-ghost cancel-btn" id="btn-cancel">
+            Rokein (Cancel)
+          </button>
+          <p class="model-note">Awaaz ab background mein banti hai — page scroll aur buttons chalte rahenge. Pehli dafa voice model taqreeban 88 MB ka download hoga, is ke liye Wi-Fi behtar hai. Model ek dafa download ho kar browser mein save ho jata hai, dobara download nahi hota.</p>
 
           <div class="status" id="status" role="status" aria-live="polite">
             <div class="status-box">
@@ -560,6 +565,7 @@
             <li>@shiguredo/rnnoise-wasm 2025.1.5, Shiguredo Inc. (Apache-2.0)</li>
             <li>@breezystack/lamejs 1.2.7, MP3 encoder based on LAME (LGPL-3.0)</li>
             <li>kokoro-js 1.2.1 and the <a href="https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX" target="_blank" rel="noopener">Kokoro-82M</a> voice model (Apache-2.0)</li>
+            <li>kokoro-js bundle patched to add Hindi voices (Apache-2.0)</li>
             <li>eSpeak NG, Hindi pronunciation, via @echogarden/espeak-ng-emscripten 0.3.5 (GPL-3.0)</li>
           </ul>
         </details>
@@ -634,6 +640,7 @@
             scriptBox = $("script"), statusBox = $("status"), statusText = $("status-text"),
             statusSub = $("status-sub"), progressBar = $("progress-bar"), statusSpinner = $("status-spinner"),
             btnGenerate = $("btn-generate"), btnGenText = $("btn-generate-text"),
+            btnCancel = $("btn-cancel"),
             resultBox = $("result"), player = $("player"), btnDownload = $("btn-download"),
             resultMeta = $("result-meta"), historyBox = $("history"), historyList = $("history-list"),
             scriptLangLabel = $("script-lang-label");
@@ -715,7 +722,133 @@
         }
         function hideStatus() { statusBox.classList.remove("show", "error"); }
 
-        /* ---------------- Kokoro loading ---------------- */
+        /* ---------------- TTS worker (background) ----------------
+           Generation runs in a Web Worker (tts-worker.js) so the page
+           never freezes: scrolling and buttons stay responsive while the
+           model generates. If workers are blocked (some WebViews), the
+           page falls back to main-thread generation below. */
+        var ttsWorker = null, workerMode = true, workerReady = false;
+        var genSeq = 0, pingResolve = null, loadWaiters = [], genWaiter = null, mp3Waiter = null;
+        var cancelRequested = false;
+
+        function rejectPendingWorkers(err) {
+          var lw = loadWaiters; loadWaiters = [];
+          lw.forEach(function (w) { w.reject(err); });
+          if (genWaiter) { var g = genWaiter; genWaiter = null; g.reject(err); }
+          if (mp3Waiter) { var m = mp3Waiter; mp3Waiter = null; m.reject(err); }
+        }
+
+        function onWorkerMessage(ev) {
+          var msg = ev.data || {};
+          if (msg.type === "pong") {
+            if (pingResolve) { var r = pingResolve; pingResolve = null; r(true); }
+            return;
+          }
+          if (msg.type === "progress") {
+            showStatus(
+              "Voice model download ho raha hai… (" + Math.round(msg.pct || 0) + "%)",
+              (msg.mb || 0).toFixed(0) + " MB / " + (msg.totalMb ? msg.totalMb.toFixed(0) : "88") + " MB — pehli dafa hi download hoga, phir save ho jayega.",
+              msg.pct || 0, false
+            );
+            return;
+          }
+          if (msg.type === "ready") {
+            workerReady = true;
+            var lw = loadWaiters; loadWaiters = [];
+            lw.forEach(function (w) { w.resolve(); });
+            return;
+          }
+          if (msg.type === "chunk") {
+            if (genWaiter && genWaiter.onChunk) genWaiter.onChunk(msg.index, msg.total);
+            return;
+          }
+          if (msg.type === "done") {
+            if (genWaiter) { var g = genWaiter; genWaiter = null; g.resolve({ samples: msg.samples, sampleRate: msg.sampleRate || 24000 }); }
+            return;
+          }
+          if (msg.type === "cancelled") {
+            if (genWaiter) { var g2 = genWaiter; genWaiter = null; g2.resolve(null); }
+            return;
+          }
+          if (msg.type === "mp3done") {
+            if (mp3Waiter) { var m2 = mp3Waiter; mp3Waiter = null; m2.resolve(new Blob([msg.buffer], { type: "audio/mpeg" })); }
+            return;
+          }
+          if (msg.type === "error") {
+            var err = new Error(msg.message || "Worker error");
+            rejectPendingWorkers(err);
+            return;
+          }
+        }
+
+        function ensureWorker() {
+          if (!workerMode) return Promise.resolve(false);
+          if (ttsWorker) return Promise.resolve(true);
+          return new Promise(function (resolve) {
+            var done = false;
+            function finish(ok) {
+              if (done) return; done = true;
+              clearTimeout(timer);
+              resolve(ok);
+            }
+            var timer = setTimeout(function () {
+              workerMode = false;
+              if (ttsWorker) { try { ttsWorker.terminate(); } catch (e) {} ttsWorker = null; }
+              finish(false);
+            }, 10000);
+            try {
+              ttsWorker = new Worker("./tts-worker.js", { type: "module" });
+            } catch (e) {
+              workerMode = false; ttsWorker = null;
+              finish(false); return;
+            }
+            ttsWorker.onmessage = onWorkerMessage;
+            ttsWorker.onerror = function () {
+              workerMode = false;
+              if (ttsWorker) { try { ttsWorker.terminate(); } catch (e) {} ttsWorker = null; }
+              rejectPendingWorkers(new Error("Worker start nahi hua"));
+              finish(false);
+            };
+            pingResolve = function (ok) { finish(ok); };
+            try { ttsWorker.postMessage({ type: "ping" }); } catch (e) { finish(false); }
+          });
+        }
+
+        function workerLoad() {
+          if (workerReady) return Promise.resolve();
+          return new Promise(function (resolve, reject) {
+            loadWaiters.push({ resolve: resolve, reject: reject });
+            try { ttsWorker.postMessage({ type: "load" }); }
+            catch (e) { reject(e); }
+          });
+        }
+
+        function workerGenerate(text, voice, speed, onChunk) {
+          return new Promise(function (resolve, reject) {
+            genSeq++;
+            genWaiter = { id: genSeq, resolve: resolve, reject: reject, onChunk: onChunk };
+            try { ttsWorker.postMessage({ type: "generate", id: genSeq, text: text, voice: voice, speed: speed }); }
+            catch (e) { genWaiter = null; reject(e); }
+          });
+        }
+
+        function workerMp3(samples, sampleRate) {
+          return new Promise(function (resolve, reject) {
+            mp3Waiter = { resolve: resolve, reject: reject };
+            try { ttsWorker.postMessage({ type: "mp3", samples: samples, sampleRate: sampleRate }); }
+            catch (e) { mp3Waiter = null; reject(e); }
+          });
+        }
+
+        async function encodeMp3Smart(samples, rate) {
+          var ok = await ensureWorker();
+          if (ok) {
+            try { return await workerMp3(samples, rate); } catch (e) { /* fall through to main thread */ }
+          }
+          return encodeMp3(samples, rate);
+        }
+
+        /* ---------------- Kokoro loading (main-thread fallback) ---------------- */
         var ttsPromise = null;
         var fileProgress = {};
 
@@ -731,7 +864,15 @@
         function loadTTS() {
           if (ttsPromise) return ttsPromise;
           ttsPromise = (async function () {
-            var mod = await import("https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm");
+            var mod;
+            try {
+              mod = await import("./kokoro.web.js");
+            } catch (e1) {
+              // Kuch WebViews file:// module import rok dete hain — apni
+              // public site se patched bundle load karein (model download
+              // ke liye internet waise bhi chahiye hota hai).
+              mod = await import("https://jameeljaja63-cmd.github.io/voice-generator/kokoro.web.js");
+            }
             var tts = await mod.KokoroTTS.from_pretrained(
               "onnx-community/Kokoro-82M-v1.0-ONNX",
               {
@@ -761,6 +902,36 @@
           return ttsPromise;
         }
 
+        async function generateMainThread(tts, text, voice, speed, onChunk) {
+          var chunks = splitText(text);
+          var all = [], totalLen = 0, rate = 24000;
+          for (var i = 0; i < chunks.length; i++) {
+            if (cancelRequested) return null;
+            onChunk(i, chunks.length);
+            var audio = await tts.generate(chunks[i], { voice: voice, speed: speed });
+            rate = audio.sampling_rate || 24000;
+            all.push(audio.audio); totalLen += audio.audio.length;
+            await new Promise(function (r) { setTimeout(r, 0); });
+          }
+          var merged = new Float32Array(totalLen), pos = 0;
+          all.forEach(function (a) { merged.set(a, pos); pos += a.length; });
+          return { samples: merged, sampleRate: rate };
+        }
+
+        /* Real cause first — never hide a voice/model error behind the generic internet line. */
+        function describeError(err) {
+          var m = (err && err.message) ? String(err.message) : "";
+          var low = m.toLowerCase();
+          if (low.indexOf("voice") !== -1 && low.indexOf("not found") !== -1) {
+            return "Ye voice is waqt available nahi hai — koi aur voice try karein. (" + m.slice(0, 120) + ")";
+          }
+          if (low.indexOf("failed to fetch") !== -1 || low.indexOf("networkerror") !== -1 || low.indexOf("network error") !== -1 || low.indexOf("load failed") !== -1) {
+            return "Internet check kar ke dobara koshish karein — model download nahi ho saka. Agar masla barqarar rahe to browser refresh kar ke phir try karein.";
+          }
+          if (m) return "Ghalti: " + m.slice(0, 200);
+          return "Awaaz nahi ban saki — dobara koshish karein.";
+        }
+
         /* ---------------- Text chunking + WAV ---------------- */
         function splitText(text) {
           var clean = text.replace(/\s+/g, " ").trim();
@@ -769,13 +940,13 @@
           sentences.forEach(function (s) {
             s = s.trim();
             if (!s) return;
-            if (s.length > 320) {
+            if (s.length > 200) {
               if (cur) { chunks.push(cur); cur = ""; }
-              var parts = s.match(/.{1,320}(?=\s)|.{1,320}$/g) || [s];
+              var parts = s.match(/.{1,200}(?=\s)|.{1,200}$/g) || [s];
               parts.forEach(function (p) { chunks.push(p.trim()); });
               return;
             }
-            if ((cur + " " + s).trim().length <= 320) { cur = (cur + " " + s).trim(); }
+            if ((cur + " " + s).trim().length <= 200) { cur = (cur + " " + s).trim(); }
             else { if (cur) chunks.push(cur); cur = s; }
           });
           if (cur) chunks.push(cur);
@@ -832,7 +1003,48 @@
           return new Blob(parts, { type: "audio/mpeg" });
         }
 
+        /* ---- Android app download bridge (asset copy only) ----
+           In the Android app this page runs inside a WebView, where a
+           blob: download link does nothing (no DownloadListener fires for
+           blob URLs). When window.AndroidBridge exists, audio blobs are
+           sent to the app as base64 and the app saves them to the
+           Downloads folder. In a plain browser there is no bridge, so the
+           original anchor download runs unchanged. */
+        function androidBridgeAvailable() {
+          return !!(window.AndroidBridge && typeof window.AndroidBridge.saveAudio === "function");
+        }
+        function anchorDownloadBlob(blob, name) {
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url; a.download = name;
+          document.body.appendChild(a); a.click(); a.remove();
+        }
+        function sendBlobToBridge(blob, name) {
+          var reader = new FileReader();
+          reader.onloadend = function () {
+            var dataUrl = reader.result || "";
+            var base64 = String(dataUrl).split(",")[1] || "";
+            try {
+              window.AndroidBridge.saveAudio(base64, name, blob.type || "audio/wav");
+            } catch (e) {
+              anchorDownloadBlob(blob, name);
+            }
+          };
+          reader.onerror = function () { anchorDownloadBlob(blob, name); };
+          reader.readAsDataURL(blob);
+        }
+        function bridgeDownloadFromUrl(url, name) {
+          fetch(url).then(function (r) { return r.blob(); }).then(function (blob) {
+            sendBlobToBridge(blob, name);
+          }).catch(function () {
+            var a = document.createElement("a");
+            a.href = url; a.download = name;
+            document.body.appendChild(a); a.click(); a.remove();
+          });
+        }
+
         function triggerDownload(url, name) {
+          if (androidBridgeAvailable()) { bridgeDownloadFromUrl(url, name); return; }
           var a = document.createElement("a");
           a.href = url; a.download = name;
           document.body.appendChild(a); a.click(); a.remove();
@@ -871,12 +1083,17 @@
           mp3.addEventListener("click", function () {
             if (mp3.disabled || !samples) return;
             mp3.disabled = true;
-            encodeMp3(samples, rate).then(function (blob) {
+            encodeMp3Smart(samples, rate).then(function (blob) {
               triggerDownload(URL.createObjectURL(blob), "voiceover-" + myNum + ".mp3");
             }).catch(function () {}).then(function () { mp3.disabled = false; });
           });
           var dl = document.createElement("a");
           dl.href = url; dl.download = "voiceover-" + myNum + ".wav";
+          dl.addEventListener("click", function (ev) {
+            if (!androidBridgeAvailable()) return;
+            ev.preventDefault();
+            bridgeDownloadFromUrl(url, "voiceover-" + myNum + ".wav");
+          });
           dl.title = "Download"; dl.setAttribute("aria-label", "Download");
           dl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>';
           item.appendChild(txt); item.appendChild(play); item.appendChild(mp3); item.appendChild(dl);
@@ -893,55 +1110,68 @@
             return;
           }
           generating = true;
+          cancelRequested = false;
           btnGenerate.disabled = true;
           btnGenText.textContent = "Awaaz ban rahi hai…";
+          btnCancel.classList.add("show");
           resultBox.classList.remove("show");
           try {
-            showStatus("Voice model load ho raha hai…", "Agar pehli dafa hai to model download hoga — thora intezaar karein.", 2, false);
-            var tts = await loadTTS();
-            var chunks = splitText(text);
             var voice = voiceSel.value;
             var speed = parseFloat(speedRange.value);
-            var all = [], totalLen = 0;
-            for (var i = 0; i < chunks.length; i++) {
+            var result = null;
+            var onChunk = function (index, total) {
               showStatus(
-                chunks.length > 1 ? ("Awaaz ban rahi hai — hissa " + (i + 1) + " / " + chunks.length) : "Awaaz ban rahi hai…",
-                "Script ke " + chunks.length + " hisse hain. Page band na karein.",
-                (i / chunks.length) * 100, false
+                total > 1 ? ("Awaaz ban rahi hai — hissa " + (index + 1) + " / " + total) : "Awaaz ban rahi hai…",
+                "Script ke " + total + " hisse hain. Rokein dabakar beech mein rok sakte hain.",
+                ((index + 1) / total) * 100, false
               );
-              var audio = await tts.generate(chunks[i], { voice: voice, speed: speed });
-              currentSampleRate = audio.sampling_rate || 24000;
-              all.push(audio.audio); totalLen += audio.audio.length;
+            };
+            var useWorker = await ensureWorker();
+            if (useWorker) {
+              showStatus("Voice model load ho raha hai…", "Agar pehli dafa hai to model download hoga — thora intezaar karein.", 2, false);
+              await workerLoad();
+              if (cancelRequested) { hideStatus(); return; }
+              result = await workerGenerate(text, voice, speed, onChunk);
+            } else {
+              showStatus("Voice model load ho raha hai…", "Agar pehli dafa hai to model download hoga — thora intezaar karein.", 2, false);
+              var tts = await loadTTS();
+              if (cancelRequested) { hideStatus(); return; }
+              result = await generateMainThread(tts, text, voice, speed, onChunk);
             }
-            var merged = new Float32Array(totalLen), pos = 0;
-            all.forEach(function (a) { merged.set(a, pos); pos += a.length; });
-            var blob = encodeWav(merged, currentSampleRate);
+            if (!result) { hideStatus(); return; } // cancelled
+            currentSampleRate = result.sampleRate;
+            var blob = encodeWav(result.samples, currentSampleRate);
             var url = URL.createObjectURL(blob);
-            var durSec = totalLen / currentSampleRate;
+            var durSec = result.samples.length / currentSampleRate;
             player.src = url;
             btnDownload.href = url;
-            lastGenSamples = merged; lastGenRate = currentSampleRate; lastGenMp3Url = null;
+            lastGenSamples = result.samples; lastGenRate = currentSampleRate; lastGenMp3Url = null;
             var voiceLabel = voiceSel.options[voiceSel.selectedIndex].textContent;
             resultMeta.textContent = voiceLabel + " · " + fmtDuration(durSec) + " · WAV";
             resultBox.classList.add("show");
             hideStatus();
-            addHistory(url, voiceLabel, durSec, text.slice(0, 60), merged, currentSampleRate);
+            addHistory(url, voiceLabel, durSec, text.slice(0, 60), result.samples, currentSampleRate);
             player.play().catch(function () {});
             resultBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
           } catch (err) {
-            showStatus(
-              "Awaaz nahi ban saki",
-              "Internet check kar ke dobara koshish karein. Agar masla barqarar rahe to browser refresh kar ke phir try karein. (" + (err && err.message ? String(err.message).slice(0, 120) : "network error") + ")",
-              0, true
-            );
+            showStatus("Awaaz nahi ban saki", describeError(err), 0, true);
           } finally {
             generating = false;
             btnGenerate.disabled = false;
             btnGenText.textContent = "Awaaz banayein (Generate)";
+            btnCancel.classList.remove("show");
           }
         }
         btnGenerate.addEventListener("click", generate);
         $("btn-again").addEventListener("click", generate);
+        btnCancel.addEventListener("click", function () {
+          cancelRequested = true;
+          if (workerMode && ttsWorker) {
+            try { ttsWorker.postMessage({ type: "cancel" }); } catch (e) {}
+          }
+          btnCancel.classList.remove("show");
+        });
+
 
         $("btn-mp3").addEventListener("click", async function () {
           if (!lastGenSamples) return;
@@ -949,7 +1179,7 @@
           var btn = $("btn-mp3"), label = $("btn-mp3-text");
           btn.disabled = true; label.textContent = "MP3 ban raha hai…";
           try {
-            var blob = await encodeMp3(lastGenSamples, lastGenRate);
+            var blob = await encodeMp3Smart(lastGenSamples, lastGenRate);
             lastGenMp3Url = URL.createObjectURL(blob);
             triggerDownload(lastGenMp3Url, "voiceover.mp3");
             label.textContent = "MP3 Download karein";
@@ -1162,7 +1392,7 @@
           var btn = $("btn-clean-mp3"), label = $("btn-clean-mp3-text");
           btn.disabled = true; label.textContent = "MP3 ban raha hai…";
           try {
-            var blob = await encodeMp3(cleanedSamples, 48000);
+            var blob = await encodeMp3Smart(cleanedSamples, 48000);
             cleanedMp3Url = URL.createObjectURL(blob);
             triggerDownload(cleanedMp3Url, "cleaned-recording.mp3");
             label.textContent = "MP3 Download karein";
@@ -1170,6 +1400,20 @@
             label.textContent = "MP3 nahi bana — dobara dabayein";
           } finally { btn.disabled = false; }
         });
+
+        /* ---- Android app: route direct blob anchors through the bridge ---- */
+        function interceptAnchorDownload(el, getName) {
+          if (!el) return;
+          el.addEventListener("click", function (ev) {
+            if (!androidBridgeAvailable()) return;
+            var href = el.getAttribute("href") || "";
+            if (href.indexOf("blob:") !== 0) return;
+            ev.preventDefault();
+            bridgeDownloadFromUrl(href, getName());
+          });
+        }
+        interceptAnchorDownload(btnDownload, function () { return "voiceover.wav"; });
+        interceptAnchorDownload($("btn-clean-wav"), function () { return "cleaned-recording.wav"; });
 
         /* ---------------- Init ---------------- */
         fillVoices();
