@@ -367,7 +367,7 @@
           <button type="button" class="btn-ghost cancel-btn" id="btn-cancel">
             Rokein (Cancel)
           </button>
-          <p class="model-note">Awaaz ab background mein banti hai — page scroll aur buttons chalte rahenge. Pehli dafa voice model taqreeban 88 MB ka download hoga, is ke liye Wi-Fi behtar hai. Model ek dafa download ho kar browser mein save ho jata hai, dobara download nahi hota.</p>
+          <p class="model-note" id="model-note">Awaaz ab background mein banti hai — page scroll aur buttons chalte rahenge. Pehli dafa voice model taqreeban 88 MB ka download hoga, is ke liye Wi-Fi behtar hai. Model ek dafa download ho kar browser mein save ho jata hai, dobara download nahi hota.</p>
 
           <div class="status" id="status" role="status" aria-live="polite">
             <div class="status-box">
@@ -940,13 +940,13 @@
           sentences.forEach(function (s) {
             s = s.trim();
             if (!s) return;
-            if (s.length > 200) {
+            if (s.length > 120) {
               if (cur) { chunks.push(cur); cur = ""; }
-              var parts = s.match(/.{1,200}(?=\s)|.{1,200}$/g) || [s];
+              var parts = s.match(/.{1,120}(?=\s)|.{1,120}$/g) || [s];
               parts.forEach(function (p) { chunks.push(p.trim()); });
               return;
             }
-            if ((cur + " " + s).trim().length <= 200) { cur = (cur + " " + s).trim(); }
+            if ((cur + " " + s).trim().length <= 120) { cur = (cur + " " + s).trim(); }
             else { if (cur) chunks.push(cur); cur = s; }
           });
           if (cur) chunks.push(cur);
@@ -1127,6 +1127,12 @@
               );
             };
             var useWorker = await ensureWorker();
+            // Mode indicator for the next phone test: proves which path ran.
+            var noteEl = $("model-note");
+            if (noteEl) {
+              if (!noteEl.dataset.base) noteEl.dataset.base = noteEl.textContent;
+              noteEl.textContent = noteEl.dataset.base + (useWorker ? " · Background mode" : " · Phone mode");
+            }
             if (useWorker) {
               showStatus("Voice model load ho raha hai…", "Agar pehli dafa hai to model download hoga — thora intezaar karein.", 2, false);
               await workerLoad();
